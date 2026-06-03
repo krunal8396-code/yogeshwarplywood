@@ -1,0 +1,66 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A hardware or plywood product in the store.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the product." },
+        "category": { "type": "string", "description": "The category the product belongs to." },
+        "imageUrl": { "type": "string", "format": "uri", "description": "The URL of the product image." },
+        "description": { "type": "string", "description": "A detailed description of the product." },
+        "price": { "type": "number", "description": "The price of the product (optional)." },
+        "createdAt": { "type": "number", "description": "The timestamp when the product was created." }
+      },
+      "required": ["name", "category", "imageUrl", "description", "createdAt"]
+    },
+    "CustomItem": {
+      "title": "Custom Item",
+      "description": "A custom-made item for the special section.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the custom item." },
+        "imageUrl": { "type": "string", "format": "uri", "description": "The URL of the custom item image." },
+        "createdAt": { "type": "number", "description": "The timestamp when the item was created." }
+      },
+      "required": ["name", "imageUrl", "createdAt"]
+    },
+    "SiteConfig": {
+      "title": "Site Configuration",
+      "description": "Global configuration for the website.",
+      "type": "object",
+      "properties": {
+        "heroBackgroundImageUrl": { "type": "string", "format": "uri", "description": "The URL of the hero background image." }
+      },
+      "required": ["heroBackgroundImageUrl"]
+    },
+    "CategoryItem": {
+      "title": "Category Item",
+      "description": "A dynamic category for products.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the category." },
+        "createdAt": { "type": "number", "description": "The timestamp when the category was created." }
+      },
+      "required": ["name", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Collection of products available in the store."
+    },
+    "/customItems/{itemId}": {
+      "schema": "CustomItem",
+      "description": "Collection of custom items."
+    },
+    "/siteConfig/{configId}": {
+      "schema": "SiteConfig",
+      "description": "Global site configuration."
+    },
+    "/categories/{categoryId}": {
+      "schema": "CategoryItem",
+      "description": "Collection of dynamic categories."
+    }
+  }
+}
