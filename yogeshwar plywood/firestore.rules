@@ -1,0 +1,175 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: products
+    // Document ID: auto-generated
+    // Fields:
+    //   - name: string (required)
+    //   - category: string (required)
+    //   - imageUrl: string (required, URL)
+    //   - description: string (required)
+    //   - price: number (optional)
+    //   - createdAt: number (required)
+    //
+    // Collection: customItems
+    // Document ID: auto-generated
+    // Fields:
+    //   - name: string (required)
+    //   - imageUrl: string (required, URL)
+    //   - createdAt: number (required)
+    //
+    // Collection: siteConfig
+    // Document ID: main
+    // Fields:
+    //   - heroBackgroundImageUrl: string (required, URL)
+    //
+    // Collection: categories
+    // Document ID: auto-generated
+    // Fields:
+    //   - name: string (required)
+    //   - createdAt: number (required)
+    //
+    // Collection: users
+    // Document ID: userId
+    // Fields:
+    //   - email: string (required)
+    //   - role: string (required, 'admin' or 'user')
+    //   - createdAt: number (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isKnownAdmin() {
+      return isAuthenticated() &&
+        request.auth.token.email_verified == true &&
+        (
+          request.auth.token.email == "krunal8396@gmail.com" || 
+          request.auth.token.email == "prajapatigames25@gmail.com" || 
+          request.auth.token.email == "yogeshwarplywood2019@gmail.com"
+        );
+    }
+
+    function isAdmin() {
+      return isKnownAdmin() || 
+        (isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+    }
+
+    // Temporary debug rule: allow all authenticated users to write for 1 hour
+    // (This is just to see if the issue is with the isAdmin logic)
+    // function isTempAllowed() { return isAuthenticated(); }
+
+    function isValidProduct(data) {
+      let hasRequired = data.keys().hasAll(['name', 'category', 'description', 'createdAt']);
+      let validTypes = data.name is string && data.name.size() > 0 && data.name.size() < 200 &&
+                       data.category is string && data.category.size() > 0 && data.category.size() < 100 &&
+                       data.description is string && data.description.size() > 0 && data.description.size() < 5000 &&
+                       data.createdAt is number;
+      let validPrice = !('price' in data) || (data.price is number && data.price >= 0);
+      
+      // Media validation
+      let validImage = !('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() < 2000);
+      let validPdf = !('pdfUrl' in data) || (data.pdfUrl is string && data.pdfUrl.size() < 2000);
+      
+      let allowedFields = ['name', 'category', 'imageUrl', 'pdfUrl', 'description', 'price', 'createdAt'];
+      let noExtraFields = data.keys().hasOnly(allowedFields);
+
+      return hasRequired && validTypes && validPrice && validImage && validPdf && noExtraFields;
+    }
+
+    function isValidCustomItem(data) {
+      return data.keys().hasAll(['name', 'imageUrl', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 200 &&
+             data.imageUrl is string && data.imageUrl.size() > 0 && data.imageUrl.size() < 2000 &&
+             data.createdAt is number &&
+             data.keys().hasOnly(['name', 'imageUrl', 'createdAt']);
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+             data.email is string && data.email.size() < 256 &&
+             data.role in ['admin', 'user'] &&
+             data.createdAt is number &&
+             data.keys().hasOnly(['email', 'role', 'createdAt', 'lastLogin']);
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.createdAt is number &&
+             data.keys().hasOnly(['name', 'createdAt']);
+    }
+
+    function isValidConfig(data) {
+      return data.keys().hasAll(['heroBackgroundImageUrl']) &&
+             data.heroBackgroundImageUrl is string && data.heroBackgroundImageUrl.size() < 2000 &&
+             data.keys().hasOnly(['heroBackgroundImageUrl']);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidProduct(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /customItems/{itemId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidCustomItem(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /siteConfig/{configId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidConfig(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidCategory(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (
+        request.auth.uid == userId || 
+        isAdmin()
+      );
+      allow create: if isAuthenticated() && request.auth.uid == userId && 
+                    isValidUser(request.resource.data) &&
+                    (
+                      request.resource.data.role == 'user' || 
+                      isKnownAdmin()
+                    );
+      allow update: if isAuthenticated() && 
+                    (
+                      request.auth.uid == userId || 
+                      isAdmin()
+                    ) &&
+                    isValidUser(request.resource.data) &&
+                    (
+                      request.resource.data.role == resource.data.role || 
+                      isKnownAdmin()
+                    );
+    }
+
+    match /test/connection {
+      allow read: if true;
+    }
+  }
+}
